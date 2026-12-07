@@ -1,0 +1,71 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.isa }})
+    strategy:
+      fail-fast: false
+      matrix:
+        isa: [AVX2, AVX512]
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Enable long paths
+        run: |
+          git config --system core.longpaths true || exit /b 1
+          reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: x64
+
+      - name: Set up Windows SDK
+        uses: emmettlu/setup-winsdk@v2
+        with:
+          version: 10.0.19041.0
+
+      - name: Set up MSVC
+        uses: emmettlu/setup-msvc@v2
+        with:
+          version: 143
+
+      - name: Checkout notepad4
+        uses: actions/checkout@v6
+        with:
+          repository: zufuliu/notepad4
+          ref: refs/tags/v25.11r5880
+          path: notepad4
+
+      - name: Build
+        working-directory: "notepad4/build/VisualStudio"
+        run: |
+          msbuild Notepad4.sln ^
+            /p:Platform=x64 ^
+            /p:PlatformToolset=%PlatformToolset% ^
+            /p:VCToolsVersion=%VCToolsVersion% ^
+            /p:VCToolsInstallDir=%VCToolsInstallDir% ^
+            /p:WindowsTargetPlatformVersion=%UCRTVersion% ^
+            /p:WholeProgramOptimization=true ^
+            /p:Optimization=MinSpace ^
+            /p:FunctionLevelLinking=true ^
+            /p:Configuration=${{ matrix.isa }}Release || exit /b 1
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          if-no-files-found: error
+          name: notepad4-${{ matrix.isa }}
+          path: |
+            notepad4/build/bin/Release/${{ matrix.isa }}/**/*.exe
+            notepad4/build/bin/Release/${{ matrix.isa }}/**/*.dll
