@@ -19,7 +19,6 @@ jobs:
       run:
         shell: cmd
     env:
-      _CL_: /Os
       PROJECT_REPOSITORY: zufuliu/notepad4
       PROJECT_VERSION: v25.11r5880
       PROJECT_PATH: notepad4
@@ -45,8 +44,8 @@ jobs:
         uses: emmettlu/setup-msvc@v3
         with:
           version: 143
-          prefer-size: true
-          release: true
+          compile-para: /Os /GF
+          link-para: /DEBUG:NONE
 
       - name: Check out ${{ env.PROJECT_PATH }}
         uses: actions/checkout@v6
