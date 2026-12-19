@@ -18,6 +18,12 @@ jobs:
     defaults:
       run:
         shell: cmd
+    env:
+      _CL_: /Os
+      PROJECT_REPOSITORY: zufuliu/notepad4
+      PROJECT_VERSION: v25.11r5880
+      PROJECT_PATH: notepad4
+      PROJECT_BIN: notepad4
 
     steps:
       - name: Enable long paths
@@ -36,36 +42,45 @@ jobs:
           version: 10.0.19041.0
 
       - name: Set up MSVC
-        uses: emmettlu/setup-msvc@v2
+        uses: emmettlu/setup-msvc@v3
         with:
           version: 143
+          prefer-size: true
 
-      - name: Checkout notepad4
+      - name: Check out ${{ env.PROJECT_PATH }}
         uses: actions/checkout@v6
         with:
-          repository: zufuliu/notepad4
-          ref: refs/tags/v25.11r5880
-          path: notepad4
+          repository: ${{ env.PROJECT_REPOSITORY }}
+          ref: refs/tags/${{ env.PROJECT_VERSION }}
+          path: ${{ env.PROJECT_PATH }}
 
       - name: Build
-        working-directory: "notepad4/build/VisualStudio"
+        working-directory: ${{ env.PROJECT_PATH }}/build/VisualStudio
         run: |
           msbuild Notepad4.sln ^
             /p:Platform=x64 ^
+            /p:CLToolPath="%FILTERED_TOOLS%\x64" ^
             /p:PlatformToolset=%PlatformToolset% ^
             /p:VCToolsVersion=%VCToolsVersion% ^
             /p:VCToolsInstallDir=%VCToolsInstallDir% ^
             /p:WindowsTargetPlatformVersion=%UCRTVersion% ^
             /p:WholeProgramOptimization=true ^
-            /p:Optimization=MinSpace ^
+            /p:FavorSizeOrSpeed=Size ^
             /p:FunctionLevelLinking=true ^
             /p:Configuration=${{ matrix.isa }}Release || exit /b 1
 
+      - name: Verify binaries
+        uses: emmettlu/setup-msvc/verify@v3
+        with:
+          files: |
+            ${{ env.PROJECT_PATH }}/build/bin/Release/${{ matrix.isa }}/Notepad4.exe
+            ${{ env.PROJECT_PATH }}/build/bin/Release/${{ matrix.isa }}/matepath.exe
+
       - name: Upload artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
-          name: notepad4-${{ matrix.isa }}
+          name: ${{ env.PROJECT_BIN }}_${{ runner.os }}-${{ matrix.isa }}
           path: |
-            notepad4/build/bin/Release/${{ matrix.isa }}/**/*.exe
-            notepad4/build/bin/Release/${{ matrix.isa }}/**/*.dll
+            ${{ env.PROJECT_PATH }}/build/bin/Release/${{ matrix.isa }}/**/*.exe
+            ${{ env.PROJECT_PATH }}/build/bin/Release/${{ matrix.isa }}/**/*.dll
